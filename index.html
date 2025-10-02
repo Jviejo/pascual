@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procesador de Facturación CSV</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95em;
+        }
+
+        .file-upload {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px dashed #ddd;
+            transition: all 0.3s;
+        }
+
+        .file-upload:hover {
+            border-color: #667eea;
+            background: #f0f1ff;
+        }
+
+        .file-upload label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .file-upload input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .file-info {
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .result-section {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .result-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            color: #333;
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+
+        .download-btn {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #28a745;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: 600;
+            transition: background 0.3s;
+            margin-right: 10px;
+            margin-top: 10px;
+        }
+
+        .download-btn:hover {
+            background: #218838;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+        }
+
+        .success {
+            background: #d4edda;
+            border: 1px solid #28a745;
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Procesador de Facturación CSV</h1>
+        <p class="subtitle">Procesa tus archivos de facturación y realiza cruces automáticos con clientes</p>
+
+        <div class="file-upload">
+            <label for="archivoFacturas">1️⃣ Archivo de Facturas (ORIGEN.csv)</label>
+            <input type="file" id="archivoFacturas" accept=".csv">
+            <div id="infoFacturas" class="file-info"></div>
+        </div>
+
+        <div class="file-upload">
+            <label for="archivoClientes">2️⃣ Archivo de Clientes (CLIENTES.csv)</label>
+            <input type="file" id="archivoClientes" accept=".csv">
+            <div id="infoClientes" class="file-info"></div>
+        </div>
+
+        <button id="procesarBtn" onclick="procesarArchivos()" disabled>
+            🚀 Procesar Archivos
+        </button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Procesando archivos...</p>
+        </div>
+
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        let archivoFacturas = null;
+        let archivoClientes = null;
+
+        document.getElementById('archivoFacturas').addEventListener('change', function(e) {
+            archivoFacturas = e.target.files[0];
+            if (archivoFacturas) {
+                document.getElementById('infoFacturas').textContent = 
+                    `✅ ${archivoFacturas.name} (${(archivoFacturas.size / 1024).toFixed(2)} KB)`;
+            }
+            verificarArchivos();
+        });
+
+        document.getElementById('archivoClientes').addEventListener('change', function(e) {
+            archivoClientes = e.target.files[0];
+            if (archivoClientes) {
+                document.getElementById('infoClientes').textContent = 
+                    `✅ ${archivoClientes.name} (${(archivoClientes.size / 1024).toFixed(2)} KB)`;
+            }
+            verificarArchivos();
+        });
+
+        function verificarArchivos() {
+            document.getElementById('procesarBtn').disabled = !(archivoFacturas && archivoClientes);
+        }
+
+        function normalizarDNI(dni) {
+            if (!dni) return "";
+            dni = dni.toUpperCase().trim();
+            dni = dni.replace(/[\s\-\.]/g, '');
+            return dni;
+        }
+
+        function cambiarDecimal(valor) {
+            if (typeof valor === 'string' && valor.includes('.')) {
+                try {
+                    parseFloat(valor);
+                    return valor.replace('.', ',');
+                } catch (e) {
+                    return valor;
+                }
+            }
+            return valor;
+        }
+
+        async function procesarArchivos() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('procesarBtn').disabled = true;
+
+            try {
+                const clientes = await leerClientes();
+                const resultado = await procesarFacturas(clientes);
+                mostrarResultados(resultado);
+            } catch (error) {
+                document.getElementById('results').innerHTML = 
+                    `<div class="error">❌ Error: ${error.message}</div>`;
+                document.getElementById('results').style.display = 'block';
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('procesarBtn').disabled = false;
+            }
+        }
+
+        function leerClientes() {
+            return new Promise((resolve, reject) => {
+                Papa.parse(archivoClientes, {
+                    encoding: 'ISO-8859-1',
+                    delimiter: ';',
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        const clientesMap = {};
+                        results.data.forEach(row => {
+                            const cnif = (row.CNIF || '').trim();
+                            const codigo = (row.CODIGO || '').trim();
+                            if (cnif && codigo) {
+                                const cnifNormalizado = normalizarDNI(cnif);
+                                clientesMap[cnifNormalizado] = codigo;
+                            }
+                        });
+                        resolve(clientesMap);
+                    },
+                    error: function(error) {
+                        reject(error);
+                    }
+                });
+            });
+        }
+
+        function procesarFacturas(clientes) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(archivoFacturas, {
+                    encoding: 'ISO-8859-1',
+                    delimiter: ';',
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        const registrosOK = [];
+                        const registrosError = [];
+                        let matchesNormalizados = 0;
+                        let registrosMejorados = 0;
+
+                        results.data.forEach(row => {
+                            const cnifParaMerge = (row.FNIF || '').trim();
+                            let cuentaEncontrada = '';
+
+                            if (cnifParaMerge && Object.keys(clientes).length > 0) {
+                                const cnifNormalizado = normalizarDNI(cnifParaMerge);
+                                cuentaEncontrada = clientes[cnifNormalizado] || '';
+
+                                if (cuentaEncontrada) {
+                                    registrosMejorados++;
+                                    if (cnifParaMerge !== cnifNormalizado) {
+                                        matchesNormalizados++;
+                                    }
+                                }
+                            }
+
+                            const fnumero = (row.FNUMERO || '').trim();
+                            const fserie = (row.FSERIE || '').trim();
+                            const ffecha = (row.FFECHA || '').trim();
+                            const fbase = (row.FBASE || '').trim();
+                            const fiva = (row.FIVA || '').trim();
+
+                            const fcuotaiva1 = (row.FCUOTAIVA1 || '').trim();
+                            const fcuotaiva2 = (row.FCUOTAIVA2 || '').trim();
+                            const fcuotaiva3 = (row.FCUOTAIVA3 || '').trim();
+                            const fcuotaiva0 = (row.FCUOTAIVA0 || '').trim();
+
+                            let totalIva = 0.0;
+                            [fcuotaiva1, fcuotaiva2, fcuotaiva3, fcuotaiva0].forEach(val => {
+                                if (val) {
+                                    try {
+                                        totalIva += parseFloat(val.replace(',', '.'));
+                                    } catch (e) {}
+                                }
+                            });
+
+                            const importeIva = totalIva.toFixed(2).replace('.', ',');
+                            const fechaFormateada = ffecha.replace(/-/g, '/');
+                            const numeroFactura = fserie && fnumero ? 
+                                `${fserie}${fnumero.replace(',00', '')}` : 
+                                fnumero.replace(',00', '');
+
+                            let tipoIva = '03';
+                            if (fiva.includes('21,00')) tipoIva = '03';
+                            else if (fiva.includes('10,00')) tipoIva = '02';
+                            else if (fiva.includes('4,00')) tipoIva = '01';
+
+                            const registroSalida = {
+                                CUENTA: cuentaEncontrada,
+                                FACTURA: numeroFactura,
+                                FECHA: fechaFormateada,
+                                BASEIVA: fbase || '0,00',
+                                IMPORTEIVA: importeIva || '0,00',
+                                TIPOIVA: tipoIva
+                            };
+
+                            if (!cuentaEncontrada) {
+                                registrosError.push(row);
+                            } else {
+                                registrosOK.push(registroSalida);
+                            }
+                        });
+
+                        resolve({
+                            registrosOK,
+                            registrosError,
+                            matchesNormalizados,
+                            registrosMejorados,
+                            totalProcesados: results.data.length
+                        });
+                    },
+                    error: function(error) {
+                        reject(error);
+                    }
+                });
+            });
+        }
+
+        function mostrarResultados(resultado) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = '<div class="success">✅ Procesamiento completado exitosamente</div>';
+            
+            html += '<div class="stats">';
+            html += `<div class="stat-card">
+                <div class="stat-label">Total Procesados</div>
+                <div class="stat-value">${resultado.totalProcesados}</div>
+            </div>`;
+            html += `<div class="stat-card">
+                <div class="stat-label">Con Cruce</div>
+                <div class="stat-value">${resultado.registrosOK.length}</div>
+            </div>`;
+            html += `<div class="stat-card">
+                <div class="stat-label">Sin Cruce</div>
+                <div class="stat-value">${resultado.registrosError.length}</div>
+            </div>`;
+            html += `<div class="stat-card">
+                <div class="stat-label">Matches Normalizados</div>
+                <div class="stat-value">${resultado.matchesNormalizados}</div>
+            </div>`;
+            html += '</div>';
+
+            if (resultado.registrosOK.length > 0) {
+                html += '<div class="result-section">';
+                html += '<h3>📥 Archivo Principal <span class="badge">' + resultado.registrosOK.length + ' registros</span></h3>';
+                html += '<a class="download-btn" onclick="descargarCSV(registrosOK, \'ORIGEN.csv\')">⬇️ Descargar.csv</a>';
+                html += '</div>';
+            }
+
+            if (resultado.registrosError.length > 0) {
+                html += '<div class="result-section">';
+                html += '<h3>⚠️ Archivo de Errores <span class="badge">' + resultado.registrosError.length + ' registros</span></h3>';
+                html += '<a class="download-btn" onclick="descargarCSV(registrosError, \'ORIGEN_ERRORES.csv\')">⬇️ Descargar ORIGEN_ERRORES.csv</a>';
+                html += '</div>';
+            }
+
+            resultsDiv.innerHTML = html;
+            resultsDiv.style.display = 'block';
+
+            window.registrosOK = resultado.registrosOK;
+            window.registrosError = resultado.registrosError;
+        }
+
+        function descargarCSV(datos, nombreArchivo) {
+            const csv = Papa.unparse(datos, {
+                delimiter: ';',
+                header: true
+            });
+
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=ISO-8859-1;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = nombreArchivo;
+            link.click();
+        }
+    </script>
+</body>
+</html>
